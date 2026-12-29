@@ -1,0 +1,51 @@
+{
+  "name": "church-communications",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "overrides": {
+    "domutils": "^4.0.3"
+  },
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^6.0.1",
+    "@fontsource-variable/newsreader": "^6.0.2",
+    "@google-cloud/firestore": "^9.4.1",
+    "@google-cloud/secret-manager": "^8.1.1",
+    "@tiptap/extension-link": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "cookie": "^2.0.2",
+    "csv-parse": "^7.0.3",
+    "csv-stringify": "^6.9.0",
+    "google-auth-library": "^11.4.1",
+    "googleapis": "^191.0.0",
+    "handlebars": "^4.7.10",
+    "html-to-text": "^10.0.1",
+    "jose": "^6.3.1",
+    "lucide-react": "^1.96.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sanitize-html": "^2.19.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/html-to-text": "^9.0.4",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/sanitize-html": "^2.16.2",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
