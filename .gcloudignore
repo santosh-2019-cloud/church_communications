@@ -1,0 +1,14 @@
+.gcloudignore
+.git/
+.next/
+.data/
+.env*
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.tsbuildinfo
+*.pem
+*.key
+*credentials*.json
+.DS_Store

@@ -17,11 +17,11 @@ Church office portal for Google Cloud, with Google Workspace as the planned send
 
 ## Safety Boundary
 
-**This is not yet a production mailer.** There is no sending endpoint. Staff authentication and Gmail OAuth are implemented and covered by mocked Google tests, but live Google approval is not configured or verified. Scheduling, public unsubscribe, and bounce review remain pending. Production and Cloud Run API access require complete Google authentication setup, Firestore, Secret Manager, and an approved staff session; local bypass never works there. Do not remove these guards. Do not import real member data on an untrusted or shared development machine.
+**This is not yet a production mailer.** There is no sending endpoint. Staff authentication and Gmail OAuth are implemented; cloud client credentials, login access, and the Google redirect are configured and verified. Actual staff consent and mailbox approval still require browser sign-in. Scheduling, public unsubscribe, and bounce review remain pending. Production and Cloud Run API access require complete Google authentication setup, Firestore, Secret Manager, and an approved staff session; local bypass never works there. Do not remove these guards. Do not import real member data on an untrusted or shared development machine.
 
 With `AUTH_MODE=local`, development API access requires localhost and same-origin writes. With `AUTH_MODE=google`, the app requires an approved Google session locally as well. The development server binds to `127.0.0.1`.
 
-Google rejected cloud API activation because the project has no linked billing account. A Web application OAuth client also needs administrator setup. Neither the CLI login nor selecting a Cloud project authorizes Gmail access. The exact selected mailbox, admin, region, timezone, callback URLs, and remaining steps are in [GOOGLE_SETUP.md](GOOGLE_SETUP.md).
+Billing, the Google foundation, container build, OAuth client configuration, and Cloud Run login deployment are complete in `church-communications`. The login page is public using Google's supported Invoker IAM check configuration; the member API denies anonymous requests with `401`. Organization policy remains unchanged. Neither CLI login nor deploying OAuth credentials approves Gmail access: complete staff sign-in and **Settings > Connect Gmail** next. Exact callback URLs and the credential-safe setup command are in [GOOGLE_SETUP.md](GOOGLE_SETUP.md).
 
 ## Run
 
@@ -92,12 +92,12 @@ PLAYWRIGHT_CHANNEL=chrome npm run test:browser
 
 ## Next Milestones
 
-1. Link the project's billing account, configure the Google OAuth Web client, and verify real staff login and send-only mailbox approval. Apply the prepared least-privilege cloud foundation, set secret versions, and configure backups. No credentials should be sent through chat.
-2. Deploy web and private worker services to Cloud Run. Add Firestore occurrence/recipient collections, Cloud Scheduler, and authenticated Cloud Tasks delivery. Use immutable content snapshots and rolling-24-hour budgets with reserve for staff email.
+1. Complete real staff sign-in and send-only mailbox approval. Foundation, web deployment, and OAuth configuration are complete. Configure backups and budget alerts before importing real members. No credentials should be sent through chat.
+2. Deploy a private sending worker alongside the existing web service. Add Firestore occurrence/recipient collections, Cloud Scheduler, and authenticated Cloud Tasks delivery. Use immutable content snapshots and rolling-24-hour budgets with reserve for staff email.
 3. Implement public unsubscribe and pre-send suppression checks, approval, pause/cancel, quota handling, manual bounce review, and audit history. Gmail acceptance is not delivery confirmation. Gmail has no general exactly-once send guarantee; uncertain outcomes require review, not blind retries.
 4. Verify Workspace account-specific limits and SPF/DKIM/DMARC. Run a consent-based staff pilot before enabling any congregation sends.
 
-Cloud deployment, DNS changes, live mailbox permission changes, and real sends have not been performed. The setup script provisions resources only when explicitly run after billing is linked. Hosting may incur usage costs even with an existing project.
+The staff login is available at `https://church-portal-227522717603.us-central1.run.app/login`. Anonymous member API requests receive `401`. Organization domain-restricted sharing prevents `allUsers` IAM bindings, so the web service uses Google's documented public-service mode while retaining application staff authentication. DNS changes, mailbox approval, and real sends have not been performed. Hosting, build, storage and logging resources may incur usage costs.
 
 ## Assets
 

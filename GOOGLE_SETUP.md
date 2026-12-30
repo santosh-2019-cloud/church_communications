@@ -12,13 +12,53 @@
 
 The active gcloud project and local non-secret settings now use these values. The CLI's signed-in account does not automatically grant the app access to Gmail or identify the app's administrator.
 
-## Current Blockers
+## Current Cloud Status
 
-Google rejected paid API activation because **this project has no linked billing account**. Link billing in the [Google Cloud Console](https://console.cloud.google.com/billing/linkedaccount?project=church-communications). No billing account was selected automatically.
+Billing is now enabled and verified. APIs, the runtime identity, a Firestore Native database in `us-central1`, the `church-apps` repository, private build-source bucket, and secret containers have been created. A session key was generated directly into Secret Manager without printing its value.
 
-A Google OAuth **Web application** client must also be created in the [Google Auth Platform](https://console.cloud.google.com/auth/overview?project=church-communications). Google Cloud's normal CLI does not create this Workspace web client. Do not substitute an IAP OAuth client or a service-account key.
+Cloud Build succeeded with a dedicated `church-build` identity. Cloud Run service `church-portal` is deployed with minimum instances 0, maximum instances 2, one CPU, and 512 MiB memory. Its canonical address is **https://church-portal-227522717603.us-central1.run.app**.
 
-No live OAuth consent, Gmail authorization, Sheets access, Firestore access, container deployment, or actual email delivery has been verified yet. Automated OAuth tests use a mocked Google client; production must complete a real staff pilot.
+OAuth client credentials are now configured through Secret Manager. The login page is public, while anonymous member-data API requests return `401`. The Google sign-in redirect and canonical callback URL have been verified. No local member data or environment files were uploaded, and no mail capability is enabled.
+
+The original publication command failed because organization domain-restricted sharing rejects an `allUsers` IAM binding. With administrator approval, the web service now uses Google's recommended public Cloud Run mode (`--no-invoker-iam-check`) instead. Organization policy was not changed. Exact-address staff Google authentication still protects member data; future workers must remain IAM-private. See [Google's public Cloud Run guidance](https://docs.cloud.google.com/run/docs/authenticating/public).
+
+## OAuth Configuration
+
+A Google OAuth **Web application** client has been created and deployed. The following settings document the configuration and apply when replacing that client. Use the [Google Auth Platform](https://console.cloud.google.com/auth/overview?project=church-communications); do not substitute an IAP OAuth client or a service-account key.
+
+Register these exact authorized redirect URIs:
+
+```text
+https://church-portal-227522717603.us-central1.run.app/api/auth/callback
+http://127.0.0.1:3000/api/auth/callback
+```
+
+Use the first for Cloud Run and the second for local testing. Enter the actual `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` directly into the ignored `.env.local` file or an approved private shell environment. Never paste either credential into chat. Do not replace the cloud session key or copy local mailbox tokens into the deployment.
+
+Check settings without exposing values or changing the deployment:
+
+```sh
+bash scripts/configure-google-oauth.sh --check
+```
+
+When the Web client, redirect URIs, audience, scopes and Workspace permissions are configured, apply credentials and publish only the login surface:
+
+```sh
+bash scripts/configure-google-oauth.sh --publish-login
+```
+
+This command streams the client secret into Secret Manager, updates the Cloud Run revision without replacing other environment/secrets, and verifies that the application is configured and the member API returns `401` without a staff session. Only then does it disable the web service's Invoker IAM check, using Google's supported public-service mode. It verifies anonymous login access returns `200` and the member API still returns `401`; if either check fails, it attempts to restore the Invoker IAM check. Organization policies are not changed. If provider policy rejects publication, request an administrator review rather than weakening organization policy. Omit `--publish-login` to update credentials without changing existing access settings. Run from the repository root using an authorized setup identity; the script never prints token or secret values.
+
+Open **https://church-portal-227522717603.us-central1.run.app/login**, sign in as `docs@stgregoriosnc.org`, then select **Settings > Connect Gmail** to approve that mailbox. Use this canonical host consistently, rather than the alternate `a.run.app` service alias, so callback cookies and origins match.
+
+Focused script checks use fake tools and credentials only:
+
+```sh
+bash -n scripts/configure-google-oauth.sh
+node --test scripts/configure-google-oauth.test.mjs
+```
+
+Live Google consent, Gmail approval, Sheet access, application-level Firestore access, and actual email delivery still need verification. Automated OAuth tests use a mocked Google client; complete a real staff pilot before any congregation sends.
 
 ## Local Google Login
 
@@ -33,11 +73,11 @@ Local mode is explicitly for development. It never works on Cloud Run or with `N
 
 Sessions expire after eight hours. OAuth state, nonce, PKCE verifier, and admin session binding protect the callback. Mailbox refresh tokens are encrypted in the ignored `.data/sender.enc` file locally, and in a Secret Manager version in cloud mode. Tokens are never returned to the browser. Disconnect also attempts Google revocation and warns if Google cannot confirm it. Changing the session key requires mailbox reconnection; old Secret Manager versions need an explicit retention/disable policy before production.
 
-Do not log OAuth callback query strings, authorization codes, or tokens. Configure access-log redaction/exclusions for the callback and appropriate retention before live deployment. The callback uses no-referrer responses and emits no token details from the application.
+Do not log OAuth callback query strings, authorization codes, or tokens. The deployed project's `_Default` log sink now excludes Cloud Run request logs for this service's `/api/auth/callback` path through the `church-oauth-callback-requests` exclusion. The callback also uses no-referrer responses and emits no token details from the application. Review any future additional/aggregated log sinks, tracing, and external telemetry separately; the default-sink exclusion does not redact those destinations. Configure appropriate retention before using real member data.
 
 ## Cloud Foundation
 
-After billing is linked, run:
+The foundation script has run successfully. For an authorized repeat setup, use:
 
 ```sh
 bash scripts/bootstrap-google.sh
@@ -51,15 +91,15 @@ Review existing Firestore mode/location before running. The script does not migr
 
 The Dockerfile builds Next.js standalone output on Node 22 and runs as an unprivileged user. The Docker context excludes local environment files, member data, credentials, tests results, and Git metadata.
 
-Once the foundation is ready:
+The current image was built using `.gcloudignore` and `.dockerignore` exclusions, a private regional source bucket, and a dedicated build account. To rebuild with the same restricted identity:
 
 ```sh
-gcloud builds submit --project=church-communications --tag=us-central1-docker.pkg.dev/church-communications/church-apps/portal:initial
+gcloud builds submit --project=church-communications --region=us-central1 --config=cloudbuild.yaml --service-account=projects/church-communications/serviceAccounts/church-build@church-communications.iam.gserviceaccount.com --gcs-source-staging-dir=gs://church-communications-build-source-us-central1/source --substitutions=_IMAGE=us-central1-docker.pkg.dev/church-communications/church-apps/portal:setup-20261229
 ```
 
-The project's build identity needs Artifact Registry writer access on `church-apps`; organization policy may also require an explicit build service account and logs bucket. Review this before the first build. Build and registry costs are not assumed free.
+The build account has object-view access on its private source bucket, writer access on the `church-apps` repository, and project log-writer permission. It has no deployment or runtime-secret permissions. `.gcloudignore` excludes local environment files, member data, node_modules, Git data and common credential-file formats before upload; `.dockerignore` independently excludes them from Docker. Build and registry costs are not assumed free.
 
-Deploy initially with **no mail capability**, and keep missing auth configuration fail-closed. Obtain the stable Cloud Run service URL, register its `/api/auth/callback` URI with Google, add the OAuth client secret through Secret Manager's secure console, and configure the service completely before sharing it with staff. The app requires these runtime settings:
+The service is deployed with **no mail capability**, and missing auth configuration fails closed. Its session key is mounted from Secret Manager version 1. Complete the remaining OAuth steps above before sharing it with staff. The app requires these runtime settings:
 
 | Runtime Setting                                    | Source                                      |
 | -------------------------------------------------- | ------------------------------------------- |
@@ -80,4 +120,4 @@ Deploy initially with **no mail capability**, and keep missing auth configuratio
 
 Run the web service as `church-portal@church-communications.iam.gserviceaccount.com`, use request-based billing, minimum instances 0, and a small maximum instance limit. Public invocation is needed for the login page, OAuth callback, and future unsubscribe endpoint, but all member data/API access is protected in the application. Do not grant public access to future sending workers. Reconnect Gmail separately in the deployed app; do not transfer local token files into the container.
 
-The actual Cloud Run deployment is not performed while billing and OAuth client setup remain unresolved. No scheduler or email worker exists yet. The next delivery milestone needs a private Cloud Tasks worker, immutable send occurrences, recipient-level state, pre-send suppression, public unsubscribe, rolling-24-hour budgets, and safe handling of uncertain Gmail send outcomes before congregation sending can be enabled.
+Cloud deployment, OAuth configuration, public login, and anonymous access-denial checks are complete. Actual staff consent and mailbox approval still require a browser session. No scheduler or email worker exists yet. The next delivery milestone needs a private Cloud Tasks worker, immutable send occurrences, recipient-level state, pre-send suppression, public unsubscribe, rolling-24-hour budgets, and safe handling of uncertain Gmail send outcomes before congregation sending can be enabled. Configure backups, secret-version/log/artifact retention and budget alerts before importing real member data; the current empty database does not yet have a backup schedule.
